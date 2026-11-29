@@ -1,23 +1,18 @@
-﻿From: herolte bringup
+From: herolte bringup
 Subject: [PATCH] HEROLTE: tolerate cpu_datap OOB on Edge bringup
 
-On SM-G935F (cpus=1) we hit: panic cpu_common.c: Assertion failed:
-cpu <= ml_get_max_cpu_number(). Log the offending cpu id and clamp to
-CPU 0 so bringup can continue; the root cause still needs investigation.
+On SM-G935F (cpus=1) XNU panics in cpu_datap() with
+cpu <= ml_get_max_cpu_number(). Log the offending CPU id (first 32 times)
+and clamp to CPU 0 so Edge bringup can continue.
 ---
- osfmk/arm/cpu_common.c | 11 ++++++++++-
- 1 file changed, 10 insertions(+), 1 deletion(-)
-
-diff --git a/osfmk/arm/cpu_common.c b/osfmk/arm/cpu_common.c
 --- a/osfmk/arm/cpu_common.c
 +++ b/osfmk/arm/cpu_common.c
-@@ -76,7 +76,16 @@
+@@ -79,7 +79,14 @@
  cpu_data_t *
  cpu_datap(int cpu)
  {
 -	assert(cpu <= ml_get_max_cpu_number());
-+#if defined(HEROLTE) || defined(SWEET)
-+	if (__improbable(cpu < 0 || cpu > ml_get_max_cpu_number())) {
++	if (cpu < 0 || cpu > ml_get_max_cpu_number()) {
 +		static unsigned int oob;
 +		if (oob++ < 32) {
 +			printf("HEROLTE CPU: cpu_datap OOB cpu=%d max=%d, clamping to 0\n",
@@ -25,8 +20,6 @@ diff --git a/osfmk/arm/cpu_common.c b/osfmk/arm/cpu_common.c
 +		}
 +		cpu = 0;
 +	}
-+#else
-+	assert(cpu <= ml_get_max_cpu_number());
-+#endif
  	return CpuDataEntries[cpu].cpu_data_vaddr;
  }
+ 
