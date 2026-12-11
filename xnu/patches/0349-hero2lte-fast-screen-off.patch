@@ -1,0 +1,46 @@
+HERO2LTE fast screen off (0349)
+
+Every Power press to lock on SM-G935F visibly faded to black for over a
+second, in visible steps, on the validated 419 MHz runtime. The fade added
+by 0079 and kept by 0322/0330 halves every pixel in place, seven times, and
+fPixels is a kIOMapWriteCombineCache surface (0046): about 3.7 M uncached
+pixel reads a pass and 25.8 M read-modify-writes over seven passes. iOS has
+already dimmed the frame (HEROLTE BRIGHT: 255 -> 64) when it asks for display
+off, so the fade is redundant. On HEROLTE, blank the buffer with one
+write-only pass and show it; the screen goes black on the next refresh.
+fFadeStep moves to 7 so the 0330 5 Hz branch runs on the next tick. Other
+boards keep the old fade. Generated against the post-0347 CI tree.
+---
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -597,20 +597,30 @@
+ 		uint32_t step = fb->fFadeStep;
+ 		if (step <= 6) {
+ 			fb->fFadeStep = step + 1;
+ 		}
+ 		IOLockUnlock(fb->fLock);
+ #if defined(ARM64_BOARD_CONFIG_HEROLTE)
+ 		if (step == 0) {
++			/*
++			 * (0349) One write-only pass to black. The old fade read every
++			 * pixel back from this write-combining buffer seven times, so the
++			 * screen visibly stepped to black for over a second. iOS has
++			 * already dimmed the frame when it asks for display off.
++			 */
++			memset(fb->fPixels, 0, (size_t)fb->fRowBytes * (size_t)fb->fHeight);
++			fb->fFadeStep = 7;
+ 			herolte_fb_primary();
+ 		}
+ #endif
++#if !defined(ARM64_BOARD_CONFIG_HEROLTE)
+ 		if (step <= 6) {
+ 			for (uint32_t y = 0; y < fb->fHeight; y++) {
+ 				volatile uint32_t *row = (volatile uint32_t *)(fb->fPixels + (uint64_t)y * fb->fRowBytes);
+ 				for (uint32_t x = 0; x < fb->fWidth; x++) {
+ 					row[x] = step < 6 ? (row[x] >> 1) & 0x7f7f7f7f : 0;
+ 			}
+ 			}
+ 		}
++#endif
+ #if defined(ARM64_BOARD_CONFIG_HEROLTE)
+ 		if (step > 6) {
