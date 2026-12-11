@@ -104,10 +104,34 @@ jobs:
 
       - name: Deps
         run: |
-          brew install jq gum bash cmake ninja
+          # The macOS images already ship jq, cmake, ninja and bash. Homebrew has
+          # stopped pouring bottles for macos-15-intel (Dec 2026), and building
+          # cmake from source takes longer than the kernel build, so only fall
+          # back to brew for a tool that is genuinely missing.
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
           # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
+          # gum is only the interactive version picker; MACOS_VERSION is always set
+          # in CI, so a stub satisfies build.sh's dependency check without brew.
+          if ! command -v gum >/dev/null 2>&1; then
+            printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/gum >/dev/null
+            sudo chmod +x /usr/local/bin/gum
+          fi
+          missing=()
+          for t in jq cmake ninja; do
+            command -v "$t" >/dev/null 2>&1 || missing+=("$t")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "installing missing tools via Homebrew: ${missing[*]}"
+            brew install "${missing[@]}"
+          fi
+          for t in jq cmake ninja; do
+            command -v "$t" >/dev/null 2>&1 || { echo "missing required tool: $t" >&2; exit 1; }
+          done
+          jq --version
+          cmake --version | head -1
+          ninja --version
           sw_vers
           ls -d /Applications/Xcode*.app
           if [[ "$MACOS_VERSION" == 15.* ]]; then
