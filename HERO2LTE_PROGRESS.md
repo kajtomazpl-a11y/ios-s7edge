@@ -1625,4 +1625,22 @@ Host-only. No device action in this entry.
   checked before `dd ... conv=fsync`. Readback after `sync`: first 21,811,216 bytes are
   `cf0abc95...` byte-for-byte, the rest of the partition is unchanged, and the `/tmp` copies were removed.
   Reboot issued from TWRP. USERDATA, EFS, modem, persist, RECOVERY and the bootloader were untouched.
-  Rollback: `xnu-boot-0349.img` (`72c74865...`) and `xnu-boot-419.img` (`601bb641...`), both on the host.
+  Rollback: `xnu-boot-0349.img` (`72c74865...`) and `xnu-boot-419.img` (`601bb641...`), both on the host.- 0350 result, from the persistent console ring pulled in TWRP (flush #12, 440,034 bytes;
+  `logs/boot-2026-12-12-0350.txt`):
+  `HEROLTE DECON: before the reads free-run: 12 frames in 200 ms, period 16623 us, reading 11302 us`
+  then `HEROLTE DECON: free-running: 0 frames in 200 ms, period 0 us, reading 0 us, top line 0`, and
+  `HEROLTE TE: hw trig 0x1010 -> 0x1000, 0 frames` / `no read without the trigger: back to 0x1010`.
+  So DECON does not free-run in this mode at all: the frame read is hard-gated by the panel's TE and cannot be
+  started earlier. The guard did its job and the trigger was restored before the first flip.
+- The strip was unchanged on screen with 0350 (user report). With the read hard-gated by TE, the only kernel
+  lever for the phase is gone: the band is the TE-to-first-pixel latency against a 6.5 us/line scan with a
+  4.4 us/line send (band ~ latency / 2.1 us), and it is visible only because we rewrite all 2560 rows every
+  frame. Android's clean screen is consistent with partial updates (unchanged rows are never rewritten).
+  Sending fewer rows needs a dirty rect from the compositor, which the present path does not provide.
+- 0350 was rolled back the same day: `build-0349/boot-after.img` (whole 41,943,040-byte partition, SHA-256
+  `0d188fea4dad226e7ba7b3e1f3ddd7f2fc0217abd16473fa842dc3fa33aafcc5`) is byte-identical to the partition as
+  it was before the 0350 write, and was written back with the same gates (`hero2lte`, running image first
+  21,811,216 bytes `cf0abc95...`, on-device hash checked, `dd ... conv=fsync`), full-partition readback
+  `0d188fea...`, device `/tmp` files removed, reboot issued. BOOT is the validated 0349 kernel again
+  (`72c74865...`).
+- Closed as a panel/DSIM full-frame-update limitation, not a framebuffer-present or DECON-configuration bug.
