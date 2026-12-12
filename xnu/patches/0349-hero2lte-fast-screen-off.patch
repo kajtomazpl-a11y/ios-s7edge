@@ -11,7 +11,7 @@ diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFrame
 +			 * the screen visibly stepped to black for over a second. iOS
 +			 * has already dimmed the frame when it asks for display off.
 +			 */
-+			bzero(fb->fPixels, (size_t)fb->fRowBytes * (size_t)fb->fHeight);
++			bzero((void *)fb->fPixels, (size_t)fb->fRowBytes * (size_t)fb->fHeight);
 +			fb->fFadeStep = 7;
  			herolte_fb_primary();
  		}
