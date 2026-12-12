@@ -1606,4 +1606,23 @@ Host-only. No device action in this entry.
 - Source: `xnu/patches/0350-hero2lte-te-read-timing.patch`, hunk-checked with `git apply --check` against
   `bsd/dev/herolte_gpu.c` from the `xnu-buildtree-macos-15-intel` artifact of run 48967350528. Fork commit
   `71d1a51`; CI run 48972706715 (13.5 / DEVELOPMENT / HEROLTE / `macos-15-intel`) dispatched. Nothing was
-  written to the handset.
+  written to the handset.- Run 48972706715 (`71d1a51`) succeeded and applied 0350 for real: the log has
+  `Applying patch .../0350-hero2lte-te-read-timing.patch` and no skip warning. It is the only patch that was
+  applied in this run and not in 48967350528 (271 vs 272 `Applying patch` lines). The kernel identifies as
+  `xnu-8796.141.3` / `Darwin Kernel Version 22.6.0`, `xnu-11215` absent, and contains the new strings
+  (`HEROLTE TE: hw trig`, `no read without the trigger`, `herote`). 17,394,512 bytes, SHA-256
+  `ab8441d3c03bb9a3f51d598767febf6e170860e48d1b3089ced41b2e84dc3369`.
+- Packed with the unchanged 601-byte cmdline (no `herote`, so the patch's default is live):
+  `payload-0350.bin` 16,835,008 bytes
+  `53fb71b8ced30631e42f9b69492c37de5f5d0317495176339023227655b9e65e`;
+  `xnu-boot-0350.img` 21,811,216 bytes
+  `cf0abc95fd5d73f3f2371b8c0e084dd863f115d4c6f728c9f41725ba54d5e70a`. Against `xnu-boot-0349.img`:
+  cmdline at the same payload offset (18,504), identical trailing 64 KiB (ADT/ramdisk/second/dt), first
+  difference at byte 8 (the header's size field); the 16,504-byte larger kernel accounts for the size.
+- Written to BOOT at 2026-12-12T12:37Z, handset in TWRP 3.7.0_9-AJ, `/dev/block/sda5` (41,943,040 bytes,
+  `platform/155a0000.ufs/by-name/BOOT`). Gates: `ro.product.device=hero2lte`; the pre-write dump's first
+  21,794,832 bytes hashed to `72c74865...` (the flashed 0349 image). The pushed file's on-device SHA-256 was
+  checked before `dd ... conv=fsync`. Readback after `sync`: first 21,811,216 bytes are
+  `cf0abc95...` byte-for-byte, the rest of the partition is unchanged, and the `/tmp` copies were removed.
+  Reboot issued from TWRP. USERDATA, EFS, modem, persist, RECOVERY and the bootloader were untouched.
+  Rollback: `xnu-boot-0349.img` (`72c74865...`) and `xnu-boot-419.img` (`601bb641...`), both on the host.
