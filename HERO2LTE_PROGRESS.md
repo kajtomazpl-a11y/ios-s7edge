@@ -1526,3 +1526,34 @@ touched.
 - Re-dispatched run 48965473243 on `add88eb` (13.5 / DEVELOPMENT / HEROLTE /
   `macos-15-intel`). Nothing was written to the handset in this session:
   BOOT/USERDATA/reboot approvals are unchanged.
+- That run applied 0349 for the first time (`Applying patch .../0349-...` with no
+  skip warning) but failed to compile: `SweetFramebuffer.cpp:653: error: cannot
+  initialize a parameter of type 'void *' with an lvalue of type 'uintptr_t'`.
+  `fPixels` is declared `uintptr_t fPixels;` (line 155), not a pointer, so the
+  clear is now `bzero((void *)fb->fPixels, (size_t)fb->fRowBytes * (size_t)fb->fHeight)`.
+- Separate finding, pre-existing and deliberately not bundled into this build:
+  `xnu/patches/0059-sweet-iphone-identity.patch` is malformed and has never
+  applied. Its first hunk says `@@ -518,7 +518,9 @@` but the edit adds four
+  lines, not three, so `git apply` reports `error: corrupt patch at line 17`;
+  CI downgrades that to a warning. The same tree was used to build the flashed
+  419 MHz kernel, so that kernel also lacks the HEROLTE `hw.machine`/`hw.model`
+  exclusion. Fixing the header to `+518,10` makes the patch apply cleanly to
+  the CI build tree (hunk 2 at offset +8). It is left out of the fade build so
+  that the only behavioural change under test is 0349.
+- Run 48967350528 (`abdbd94`) succeeded and applied 0349 for real: the log has
+  `Applying patch .../0349-hero2lte-fast-screen-off.patch` and no skip warning.
+  The kernel identifies as `xnu-8796.141.3` / `Darwin Kernel Version 22.6.0`,
+  and `xnu-11215` is absent. `kernel.development.herolte` is 17,378,008 bytes
+  (128 more than the flashed 17,377,880) with SHA-256
+  `053bb34d558592223fe12a5973ad8e27ceeb341202c1dd62dfad683091605b11`.
+- Packed, candidate only, nothing written to the device yet:
+  `payload-0349.bin` 16,818,512 bytes
+  `0e96305304d878d32d2ca969f1f0a92c697d830a595434ae227bf0530e6bf588`;
+  `xnu-boot-0349.img` 21,794,832 bytes
+  `72c74865b7804a446002b5317c97b73ad501477268e699129fa81cdcfb23bc96`
+  (currently flashed BOOT is `601bb6418ed036fd16e0b11381b39fdbbbf0e87b0ebf3800e42332dee2a72eee`).
+  Verified against the flashed pair: same 21,794,832-byte layout and payload
+  offset 18,432, identical ADT suffix and the same 601-byte cmdline at
+  payload+0x48, identical ramdisk/second/dt and `SEANDROIDENFORCE` marker; the
+  only differences are the kernel (128 bytes larger) and the resulting boot
+  header size/SHA-1 fields.
