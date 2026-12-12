@@ -1557,3 +1557,17 @@ touched.
   payload+0x48, identical ramdisk/second/dt and `SEANDROIDENFORCE` marker; the
   only differences are the kernel (128 bytes larger) and the resulting boot
   header size/SHA-1 fields.
+- At 2026-12-12T11:29Z, with the handset in TWRP 3.7.0_9-AJ, `/data`/`/system`
+  unmounted, `ro.product.device=hero2lte`, BOOT resolving to
+  `/dev/block/sda5` with `blockdev --getsize64` 41,943,040: BOOT was read back
+  without a write and its first 21,794,832 bytes hashed to
+  `601bb6418ed036fd16e0b11381b39fdbbbf0e87b0ebf3800e42332dee2a72eee`, matching
+  the flashed image. Only then was the candidate written with
+  `dd ... conv=fsync`, and the on-device `sha256sum` of the pushed file was
+  checked to be `72c74865...` before the write.
+- Readback after `sync`: first 21,794,832 bytes are byte-for-byte
+  `72c74865b7804a446002b5317c97b73ad501477268e699129fa81cdcfb23bc96`, the
+  remainder of the partition is unchanged from the pre-write readback, and the
+  device `/tmp` copies were removed. No reboot was issued; USERDATA, EFS,
+  modem, persist, RECOVERY and the bootloader were untouched. Rollback image
+  is `xnu-boot-419.img` (`601bb641...`), still present on the host.
