@@ -1576,3 +1576,34 @@ touched.
   screen report for the 0349 kernel only; wake, auto-lock timing and any
   remaining one-frame flash were not separately measured, and no runtime log or
   kernel marker was collected for this boot.
+
+## 2026-12-12 - 0350: the reads start on TE; free-run experiment and flip phase counts
+
+Host-only. No device action in this entry.
+
+- What the 30 Nov dump says about the frame start. `DECon_F HW_SW_TRIG_CONTROL (0x70) = 0x1010`: bit 4
+  `HW_TRIG_EN` set and bit 12 `TRIG_AUTO_MASK_TRIG` set, so each frame's read is started by the panel's TE, not
+  by the kernel. `DISPIF0_DISPIF1_CONTROL (0x80) = 0x01000017`: free-run (bit 4) on, underrun scheme bits 13:12
+  = 0 (`HOLD_ONLY`). `DISPIF_LINE_COUNT (0x8c)` was 0x70a when sampled. The DSIM decode is command mode, 4
+  lanes, burst, with frame-done pending; the frame is on the link 11,302 us of each 16,630 us period.
+- LineageOS `decon_8890` does the same (`decon_reg_set_vclk_freerun(id, 1)` and `decon_reg_configure_trigger`
+  in command mode, `DECON_VCLK_HOLD_ONLY`), so there is no static register value to "fix". The difference from
+  Android is that Android rarely sends a whole frame: unchanged rows are left in the panel, so a late-written
+  row is simply not written. We send 2560 rows every frame.
+- The model for the strip, and why it is only visible in motion: a row's data arrives ~4.4 us/line after the
+  first line leaves DECON, while the panel scans at ~6.5 us/line. A row that is scanned before its data arrives
+  shows the previous frame. With the read started at TE, that is the first lines of every frame; the band is
+  invisible on static content because both frames are the same. Band height ~ (start latency) / 2.1 us, and a
+  smaller read latency shrinks it - which is what `herovgr=0` (no VGR0 scaling on the read) does.
+- 0350, candidate + diagnostics in one kernel:
+  - candidate: clear bit 4 of `0x70`, so the read free-runs and begins as soon as the previous one ends. Reads
+    last 11.3 ms of 16.6 ms, so that is ~5.3 ms of head start before the panel's scan. Guarded: a 200 ms line
+    count before and after the change, and fewer than 8 frames in 200 ms puts S-Boot's trigger back.
+  - diagnostics: the DECON line count (`0x8c`) is sampled at every flip and counted in eight 320-line buckets
+    plus an `idle` bucket (line 0), printed every 600 flips with `0x70` and `0x80`. That says where in the
+    refresh our presents land and whether the reads kept their period.
+  - `herote=0` leaves the trigger exactly as S-Boot left it; the change and the histogram are skipped.
+- Source: `xnu/patches/0350-hero2lte-te-read-timing.patch`, hunk-checked with `git apply --check` against
+  `bsd/dev/herolte_gpu.c` from the `xnu-buildtree-macos-15-intel` artifact of run 48967350528. Fork commit
+  `71d1a51`; CI run 48972706715 (13.5 / DEVELOPMENT / HEROLTE / `macos-15-intel`) dispatched. Nothing was
+  written to the handset.
