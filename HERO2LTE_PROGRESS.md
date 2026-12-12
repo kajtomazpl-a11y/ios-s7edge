@@ -1571,3 +1571,8 @@ touched.
   device `/tmp` copies were removed. No reboot was issued; USERDATA, EFS,
   modem, persist, RECOVERY and the bootloader were untouched. Rollback image
   is `xnu-boot-419.img` (`601bb641...`), still present on the host.
+- Observation, reported by the user after booting that BOOT: the power-button
+  screen-off is "better" - the visible stepped fade is gone. This is a physical
+  screen report for the 0349 kernel only; wake, auto-lock timing and any
+  remaining one-frame flash were not separately measured, and no runtime log or
+  kernel marker was collected for this boot.
