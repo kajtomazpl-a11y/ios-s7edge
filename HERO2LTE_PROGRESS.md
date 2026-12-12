@@ -1488,3 +1488,41 @@ touched.
 - No rewrite was performed because BOOT already contained the requested 419 MHz
   image. Device and host temporary files were removed. No reboot was issued;
   USERDATA, EFS, modem, persist, RECOVERY and the bootloader were untouched.
+
+## 2026-12-12 - 0349 did not apply; regenerated from the CI tree
+
+- Branch base corrected first: the earlier `ff5268b` descended from
+  `hero2lte-ios18-validated` (`66e2ad2`) and carried the older 0059 that does not
+  exclude `ARM64_BOARD_CONFIG_HEROLTE`. The fix branch was rebuilt from
+  `401360a` (the exact CI source for the flashed kernel) and the diff is only
+  `xnu/patches/0349-*.patch` plus the Deps change in `.github/workflows/xnu.yml`.
+- Observation: run 48869565505 (`macos-15-intel`, 13.5 / DEVELOPMENT / HEROLTE,
+  base `1dd6943`) finished `success`, but its log shows the patch was skipped:
+  `Skipping patch .../0349-hero2lte-fast-screen-off.patch ... error: patch
+  failed: iokit/Kernel/arm/SweetFramebuffer.cpp:597` followed by `patch does not
+  apply`. CI treats a failed patch as a warning, so that kernel is the unpatched
+  seven-pass fade and must not be credited with or flashed as 0349.
+- Reason: the first hunk was generated against a reconstruction of the region.
+  In the real tree, after 0322/0330/0347, the fade block sits at lines 640-657,
+  not 597.
+- Correction: downloaded `xnu-buildtree-macos-15-intel` from that run and took
+  `xnu/iokit/Kernel/arm/SweetFramebuffer.cpp` exactly as CI had patched it, then
+  regenerated `xnu/patches/0349-hero2lte-fast-screen-off.patch` from that file.
+  `git apply --check` against that exact file exits 0. The HEROLTE path now
+  clears the panel surface with `bzero(fPixels, fRowBytes * fHeight)` inside the
+  existing `if (step == 0)` block before `herolte_fb_primary()`, sets
+  `fFadeStep = 7`, and puts the seven-pass loop behind
+  `#if !defined(ARM64_BOARD_CONFIG_HEROLTE)`; other boards keep the old fade.
+- Buffer ordering checked in source, not assumed: `fPixels` maps `fPhys`, and
+  `herolte_fb_primary()` points IDMA G1 back at `HG_FB_PA` (0xe2a00000), the
+  surface that was just cleared, so the flip shows black rather than the last
+  GPU frame. `bzero` spans exactly `fRowBytes * fHeight`, the size the surface
+  was created with; `fRowBytes >= fWidth * 4` is enforced at init.
+- Build-environment fix: `brew install jq gum bash cmake ninja` hung for ~40 min
+  because Homebrew no longer pours bottles for `macos-15-intel` and compiled
+  them from source. The Deps step now uses the image's preinstalled
+  jq/cmake/ninja, stubs `gum` (interactive picker only) and falls back to brew
+  only for a genuinely missing tool.
+- Re-dispatched run 48965473243 on `add88eb` (13.5 / DEVELOPMENT / HEROLTE /
+  `macos-15-intel`). Nothing was written to the handset in this session:
+  BOOT/USERDATA/reboot approvals are unchanged.
