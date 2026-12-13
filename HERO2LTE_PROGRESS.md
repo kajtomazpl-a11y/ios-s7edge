@@ -1686,4 +1686,20 @@ Host-only. No device action in this entry.
 - CI: run 49122076846 built the first 0351 attempt and proved it compiles (`CC hero2lte_camera.o`, arm64
   herolte), but its log showed 0350 had also been applied, and 0350 is the disproven free-run experiment.
   The patch was therefore removed from the tree (`40602e4`) and run 49124830060 rebuilt the kernel from
-  0349 + 0351 only (details and hashes appended when the camera BOOT is written).
+  0349 + 0351 only. Log: `Applying patch .../0351-hero2lte-camera.patch`, `CC hero2lte_camera.o` (arm64
+  herolte), zero 0350 mentions.
+- Camera BOOT: kernel `kernel.development.herolte` 17,447,592 bytes
+  `ac0c958cac1b5db612d1619d90c6aef3cbd1402e207f2a41cb54225481741d88`; payload `payload-0351.bin`
+  16,855,328 bytes `47d0edf4cb8d17fa92b8fcc631932525dd26ab6952748d6696e57d53850b65e3`; BOOT
+  `xnu-boot-0351.img` 21,831,696 bytes
+  `79b9d2dd0079f35f3cc571d8cc2e503d3a84d4fdf4cd1ab81fdf57767623a989` (stock DTB kept by the packer).
+  Written to `/dev/block/sda5` at 2026-12-13T15:2xZ with the same gates: `ro.product.device=hero2lte`,
+  BOOT 41,943,040 bytes, pre-write readback exactly the validated 0349 partition `0d188fea...` (so the
+  rollback image was provably the one being replaced), pushed file hash checked on the phone,
+  `dd ... conv=fsync`, full-partition readback: first 21,831,696 bytes `79b9d2dd...`, tail unchanged.
+  No reboot issued. Rollback: `build-0349/boot-after.img` (`0d188fea...`).
+- The camera code has no boot-time side effects: `kern.notefe_cam` (1..7) is the only trigger and the
+  sysctl registration is all that runs at boot, so the BOOT write cannot change the boot path. The installed
+  drop has no `cam.level` entry yet (it drives `kern.notefe_cam` from `/private/var/herolte/cam.level`), so
+  the first boot with this kernel comes up with the camera off; stage tests need that file and a TWRP log pull.
+
