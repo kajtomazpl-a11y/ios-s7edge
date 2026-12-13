@@ -1644,3 +1644,46 @@ Host-only. No device action in this entry.
   `0d188fea...`, device `/tmp` files removed, reboot issued. BOOT is the validated 0349 kernel again
   (`72c74865...`).
 - Closed as a panel/DSIM full-frame-update limitation, not a framebuffer-present or DECON-configuration bug.
+
+## 2026-12-13 - phone wiped: full reinstall over TWRP, and the 0351 camera port
+
+- Diagnosis after the wipe. BOOT held a stock Samsung Android kernel: 33,427,032 bytes of kernel, identity
+  string `SRPOI30A000KU`, 162 x "Linux version" and 0 x "Darwin". USERDATA had been reformatted ext4, so the
+  20 GiB iOS root and the `/private/var/herolte` drop zone at the end of the partition were gone. TWRP
+  (3.7.0_9-AJ) was still installed and adb came up as `recovery`.
+- Host artifacts were intact and were re-verified before writing:
+  `root.img.gz.part00..03` against `SHA256SUMS` (`a0248c57...`, `634b85e6...`, `e8fb6192...`, `94ed6390...`),
+  `build-0349/xnu-boot-0349.img` 21,794,832 bytes `72c74865...`,
+  `artifacts/herolte-drop-419.bin` 18,014,208 bytes `492f3cfb...`.
+- Reinstall, in the historical order, every write gated and read back (handset in TWRP, `/dev/block/sda5`
+  BOOT 41,943,040 bytes, `/dev/block/sda18` USERDATA 22,313,934,848 bytes, `/data` unmounted):
+  1. root image, `tools/herolte-flash-root.py` with `--state` (resumed after the first foreground attempt was
+     killed by a shell timeout): 20,480 MiB image, 183 chunks written, 27 already done, 127 all-zero chunks
+     cleared on the phone, every non-zero chunk pushed and compared by SHA-256 after `dd ... conv=fsync`;
+     image `c0ec856501f06fa5d7e60f6d061fff18ad6bc51fae05529ce644270e53b14322`.
+  2. drop package at block 5,413,945 (22,175,518,720..22,193,532,928): pushed file hash checked on the phone,
+     written with `dd ... conv=fsync`, read back with `dd skip=... | sha256sum` = `492f3cfb...` exactly.
+  3. BOOT, `build-0349/boot-after.img` (the whole 41,943,040-byte partition that ran 0349, SHA-256
+     `0d188fea...`): pre-write readback of the wiped stock BOOT was `d16b2b8c...`; pushed file hash checked;
+     `dd ... conv=fsync`; full-partition readback `0d188fea...` byte-for-byte. No reboot issued.
+  The short `xnu-boot-0349.img` was written first as a fit check; it was then superseded by the exact
+  `boot-after.img`, so BOOT is byte-identical to the state that ran the 0349 fade fix.
+- Camera port, new standalone patch `xnu/patches/0351-hero2lte-camera.patch` (not a revival of the stale
+  0342 merge). One new file `bsd/dev/hero2lte_camera.c` (1,435 lines, guarded by
+  `ARM64_BOARD_CONFIG_HEROLTE`) carries the Note FE camera stages 1-7 with the front S5K4E6 on CSIS2,
+  the S2MPB02 on HSI2C9 and `/dev/hakios-camera` (1304 x 980 binned RAW10); `bsd/conf/files` gains its
+  `standard` line, and `iokit/Kernel/arm/SweetSurface.cpp` gains `hero2lte_physmap`/`_cached` (physical
+  ranges outside XNU's RAM mapped once through IOMemoryDescriptor, the donor's 0455/0467 fix for ml_io_map's
+  8 MiB io_submap). Log lines are `HERO2LTE CAM:`; the sysctls and boot args keep the donor's `kern.notefe_cam*`
+  names on purpose, because the already-installed drop's `hero-run` drives `kern.notefe_cam` and
+  `libnotefecam.dylib` sits in `/private/var/herolte/lib`.
+- Edge DTB evidence that the donor code applies unchanged: `/fimc-is_sensor_4e6@6A` (mclk_ch 2,
+  sensor_i2c_ch 1, addr 0x6a, gpio_mclk gpk0-2, gpio_reset gpc0-4, gpio_standby gpc1-1),
+  `/hsi2c@13680000/s2mpb02_pmic@59`, `/pinctrl@136D0000` (gpd1, gpc0, gpc1, gpc2, gpk0),
+  `/fimc_is_sensor@14100000` (CSIS2), `/phy_cam1_csi@145F1050`, `/system-controller@105C0000`
+  (pd-cam0/1, pd-isp0/1), and the S2MPB02 rails LDO5 `VDDD_1.2V_VT`, LDO6 `VDDIO_1.8V_VT`,
+  LDO7 `VDDIO_1.8V_CAM`, LDO13 `VDDA_2.9V_VT` - the donor's names and voltages exactly.
+- CI: run 49122076846 built the first 0351 attempt and proved it compiles (`CC hero2lte_camera.o`, arm64
+  herolte), but its log showed 0350 had also been applied, and 0350 is the disproven free-run experiment.
+  The patch was therefore removed from the tree (`40602e4`) and run 49124830060 rebuilt the kernel from
+  0349 + 0351 only (details and hashes appended when the camera BOOT is written).
